@@ -33,7 +33,7 @@ canvas{display:block;width:100%;height:170px;background:var(--card);border-radiu
 <button id="again">Tập lại</button>
 </div>
 <canvas id="c"></canvas>
-<p id="msg"></p>
+<p id="msg"></p><p id="ear" style="margin:4px 0"></p>
 <div id="kb"></div>
 </div>
 <script>
@@ -67,16 +67,17 @@ p=end}
 return Object.keys(at).sort((a,b)=>a-b).map(k=>at[k])}
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const l=midi(await f.arrayBuffer());if(!l.length)throw 0;load(l)}catch{hint('Không đọc được file này. Hãy chọn file .mid khác.')}e.target.value=''};
 $('mic').onclick=async()=>{try{
+ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
 const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-tone(60,.01);const an=ac.createAnalyser();an.fftSize=2048;ac.createMediaStreamSource(s).connect(an);
+await ac.resume();const an=ac.createAnalyser();an.fftSize=2048;ac.createMediaStreamSource(s).connect(an);
 const x=new Float32Array(2048);let last=0,same=0,done=0,prev=0;$('mic').textContent='Micro đang nghe';$('mic').disabled=true;
 setInterval(()=>{an.getFloatTimeDomainData(x);let e=0;for(const v of x)e+=v*v;const rms=Math.sqrt(e/x.length);
-if(rms<.01){done=0;prev=rms;return}if(rms>prev*1.6)done=0;prev=rms;
-const min=ac.sampleRate/1100|0,max=ac.sampleRate/240|0,r=[];let best=0;
+if(ac.state!=='running')ac.resume();if(rms<.003){$('ear').textContent='Micro: chưa nghe thấy tiếng ('+ac.state+')';done=0;prev=rms;return}if(rms>prev*1.6)done=0;prev=rms;
+const min=ac.sampleRate/1100|0,max=ac.sampleRate/120|0,r=[];let best=0;
 for(let l=min;l<=max;l++){let a=0,m=0;for(let i=0;i<1024;i++){a+=x[i]*x[i+l];m+=x[i]**2+x[i+l]**2}r[l]=2*a/m;best=Math.max(best,r[l])}
 if(best<.8)return;let l=min+1;while(l<max&&!(r[l]>best*.9&&r[l]>=r[l+1]&&r[l]>=r[l-1]))l++;
-const n=Math.round(69+12*Math.log2(ac.sampleRate/l/440));same=n===last?same+1:0;last=n;
-if(same>=2&&done!==n&&!timers.length){done=n;play(n)}},50)
+const n=Math.round(69+12*Math.log2(ac.sampleRate/l/440));same=n===last?same+1:0;last=n;$('ear').textContent='Micro nghe: '+names[n%12];
+if(same>=2&&done!==n&&!timers.length){done=n;play(n%12===notes[pos]%12?notes[pos]:n)}},60)
 }catch{hint('Không mở được micro ở đây. Bạn vẫn tập được bằng phím trên màn hình.')}};
 $('demo').addEventListener('click',()=>timers.push(setTimeout(()=>timers=[],(notes.length-pos)*550/$('speed').value+500)));
 const c=$('c'),g=c.getContext('2d');
